@@ -1,0 +1,45 @@
+package com.InventoryManagement.auth.service;
+
+import com.InventoryManagement.auth.dtos.LogoutRequest;
+import com.InventoryManagement.auth.dtos.UserResponse;
+import com.InventoryManagement.auth.entity.RefreshToken;
+import com.InventoryManagement.auth.entity.User;
+import com.InventoryManagement.auth.repository.RefreshTokenRepository;
+import com.InventoryManagement.auth.repository.UserRepository;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class UserService {
+
+    private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+
+    public UserResponse fetchUser(Long id){
+        User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
+
+        UserResponse userResponse = UserResponse.builder()
+                .id(user.getId())
+                .username(user.getUsername())
+                .email(user.getEmail())
+                .roles(user.getUserRoles()
+                        .stream()
+                        .map(userRole -> userRole.getRole().getName())
+                        .toList()
+                ).build();
+
+        return userResponse;
+    }
+
+    @Transactional
+    public void logout(LogoutRequest request){
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(request.getRefreshToken())
+                .orElseThrow(() -> new RuntimeException("Refresh token not found"));
+
+        refreshToken.setRevoked(true);
+
+        refreshTokenRepository.save(refreshToken);
+    }
+}
