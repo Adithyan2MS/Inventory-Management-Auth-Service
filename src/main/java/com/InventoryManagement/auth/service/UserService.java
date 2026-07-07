@@ -6,9 +6,9 @@ import com.InventoryManagement.auth.entity.RefreshToken;
 import com.InventoryManagement.auth.entity.User;
 import com.InventoryManagement.auth.repository.RefreshTokenRepository;
 import com.InventoryManagement.auth.repository.UserRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -17,8 +17,9 @@ public class UserService {
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
 
+    @Transactional(readOnly = true)
     public UserResponse fetchUser(Long id){
-        User user = userRepository.findById(id).orElseThrow(() -> new RuntimeException("User not found"));
+        User user = userRepository.findByIdWithRoles(id).orElseThrow(() -> new RuntimeException("User not found"));
 
         UserResponse userResponse = UserResponse.builder()
                 .id(user.getId())

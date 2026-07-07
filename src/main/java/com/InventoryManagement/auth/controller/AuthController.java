@@ -1,8 +1,6 @@
 package com.InventoryManagement.auth.controller;
 
-import com.InventoryManagement.auth.dtos.AuthResponse;
-import com.InventoryManagement.auth.dtos.LoginRequest;
-import com.InventoryManagement.auth.dtos.RegisterRequest;
+import com.InventoryManagement.auth.dtos.*;
 import com.InventoryManagement.auth.entity.User;
 import com.InventoryManagement.auth.service.AuthService;
 import lombok.RequiredArgsConstructor;
@@ -27,5 +25,10 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest request){
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/refresh-token")
+    public ResponseEntity<RefreshTokenResponse> refreshToken(@RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(authService.refreshToken(request));
     }
 }

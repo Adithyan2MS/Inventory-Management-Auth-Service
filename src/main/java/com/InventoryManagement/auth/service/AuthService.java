@@ -1,8 +1,6 @@
 package com.InventoryManagement.auth.service;
 
-import com.InventoryManagement.auth.dtos.AuthResponse;
-import com.InventoryManagement.auth.dtos.LoginRequest;
-import com.InventoryManagement.auth.dtos.RegisterRequest;
+import com.InventoryManagement.auth.dtos.*;
 import com.InventoryManagement.auth.entity.RefreshToken;
 import com.InventoryManagement.auth.entity.Role;
 import com.InventoryManagement.auth.entity.User;
@@ -15,6 +13,7 @@ import com.InventoryManagement.auth.util.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Set;
@@ -88,5 +87,26 @@ public class AuthService {
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .build();
+    }
+
+    @Transactional(readOnly = true)
+    public RefreshTokenResponse refreshToken(RefreshTokenRequest request) {
+
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(request.getRefreshToken())
+                .orElseThrow(() -> new RuntimeException("Refresh token not found"));
+
+        if(refreshToken.getRevoked()) {
+            throw new RuntimeException("Refresh token revoked");
+        }
+
+        if(refreshToken.getExpiryDate().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Refresh token expired");
+        }
+
+        User user = refreshToken.getUser();
+
+        String accessToken = jwtUtil.generateAccessToken(user);
+
+        return new RefreshTokenResponse(accessToken);
     }
 }
