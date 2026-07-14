@@ -96,4 +96,14 @@ public class JwtUtil {
         }
     }
 
+    public Long extractUserId(String token) {
+
+        Claims claims = extractClaims(token);
+
+        return claims.get(
+                "userId",
+                Long.class
+        );
+    }
+
 }

@@ -1,5 +1,6 @@
 package com.InventoryManagement.auth.filters;
 
+import com.InventoryManagement.auth.dtos.UserContext;
 import com.InventoryManagement.auth.service.CustomUserDetailsService;
 import com.InventoryManagement.auth.util.JwtUtil;
 import jakarta.servlet.FilterChain;
@@ -41,17 +42,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = authHeader.substring(7);
 
+        Long userId = jwtUtil.extractUserId(token);
+
         String username = jwtUtil.extractUsername(token);
 
-        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+        if (username != null && userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
 
             UserDetails userDetails = customUserDetailsService.loadUserByUsername(username);
 
             if(jwtUtil.validateToken(token)) {
 
+                UserContext principle = new UserContext(userId, username);
+
                 // creates Authentication object - Spring security user session
                 UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
-                        userDetails,
+                        principle,
                         null, // password - null (Not doing login here and jwt already authenticated user)
                         userDetails.getAuthorities()
                 );
