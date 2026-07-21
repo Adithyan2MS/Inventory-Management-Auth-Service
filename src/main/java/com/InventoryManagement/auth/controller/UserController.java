@@ -21,7 +21,7 @@ public class UserController {
     }
 
     @PostMapping("/logout")
-    public void userLogout(@RequestBody LogoutRequest request){
-        userService.logout(request);
+    public String userLogout(@RequestBody LogoutRequest request){
+        return userService.logout(request);
     }
 }

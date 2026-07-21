@@ -5,6 +5,7 @@ import com.InventoryManagement.auth.entity.RefreshToken;
 import com.InventoryManagement.auth.entity.Role;
 import com.InventoryManagement.auth.entity.User;
 import com.InventoryManagement.auth.entity.UserRole;
+import com.InventoryManagement.auth.exception.*;
 import com.InventoryManagement.auth.repository.RefreshTokenRepository;
 import com.InventoryManagement.auth.repository.RoleRepository;
 import com.InventoryManagement.auth.repository.UserRepository;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -29,15 +31,12 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
-    public User register(RegisterRequest request){
+    @Transactional
+    public UserResponse register(RegisterRequest request){
 
         if(userRepository.existsByUsername(request.getUsername())) {
-            throw new RuntimeException("Username already exists");
+            throw new UserAlreadyExistsException("Username already exists");
         }
-
-        Role customerRole = roleRepository.findByName("ROLE_CUSTOMER").orElseThrow(
-                () -> new RuntimeException("Role not found")
-        );
 
         User user = User.builder()
                 .username(request.getUsername())
@@ -49,24 +48,43 @@ public class AuthService {
 
         User newUser = userRepository.save(user);
 
-        UserRole userRole = UserRole.builder()
-                .user(user)
-                .role(customerRole)
-                .build();
+        List<UserRole> userRoles = request.getRoles()
+                .stream()
+                .distinct()
+                .map(roleName -> {
 
-        userRoleRepository.save(userRole);
+                    Role role = roleRepository.findByName(roleName).orElseThrow(() -> new RoleNotFoundException("Role not found: " + roleName));
 
-        return newUser;
+                    return UserRole.builder()
+                            .user(newUser)
+                            .role(role)
+                            .build();
+                })
+                .toList();
+
+        userRoleRepository.saveAll(userRoles);
+
+        UserResponse userResponse = UserResponse.builder()
+                .id(newUser.getId())
+                .username(newUser.getUsername())
+                .email(newUser.getEmail())
+                .roles(newUser.getUserRoles()
+                        .stream()
+                        .map(userRole -> userRole.getRole().getName())
+                        .toList()
+                ).build();
+
+        return userResponse;
     }
 
     public AuthResponse login(LoginRequest request) {
 
         User user = userRepository.findByUsername(request.getUsername()).orElseThrow(
-                () -> new RuntimeException("Invalid Credentials")
+                () -> new UserNotFoundException("User not found")
         );
 
         if(!passwordEncoder.matches(request.getPassword(), user.getPassword())){
-            throw new RuntimeException("Invalid Credentials");
+            throw new InvalidCredentialsException("Invalid Credentials");
         }
 
         String accessToken = jwtUtil.generateAccessToken(user);
@@ -93,14 +111,14 @@ public class AuthService {
     public RefreshTokenResponse refreshToken(RefreshTokenRequest request) {
 
         RefreshToken refreshToken = refreshTokenRepository.findByToken(request.getRefreshToken())
-                .orElseThrow(() -> new RuntimeException("Refresh token not found"));
+                .orElseThrow(() -> new RefreshTokenNotFoundException("Refresh token not found"));
 
         if(refreshToken.getRevoked()) {
-            throw new RuntimeException("Refresh token revoked");
+            throw new RefreshTokenRevokedException("Refresh token revoked");
         }
 
         if(refreshToken.getExpiryDate().isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("Refresh token expired");
+            throw new RefreshTokenExpiredException("Refresh token expired");
         }
 
         User user = refreshToken.getUser();

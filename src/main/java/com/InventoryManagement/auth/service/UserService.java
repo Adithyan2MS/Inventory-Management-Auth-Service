@@ -4,6 +4,8 @@ import com.InventoryManagement.auth.dtos.LogoutRequest;
 import com.InventoryManagement.auth.dtos.UserResponse;
 import com.InventoryManagement.auth.entity.RefreshToken;
 import com.InventoryManagement.auth.entity.User;
+import com.InventoryManagement.auth.exception.RefreshTokenNotFoundException;
+import com.InventoryManagement.auth.exception.UserNotFoundException;
 import com.InventoryManagement.auth.repository.RefreshTokenRepository;
 import com.InventoryManagement.auth.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +21,7 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public UserResponse fetchUser(Long id){
-        User user = userRepository.findByIdWithRoles(id).orElseThrow(() -> new RuntimeException("User not found"));
+        User user = userRepository.findByIdWithRoles(id).orElseThrow(() -> new UserNotFoundException("User not found"));
 
         UserResponse userResponse = UserResponse.builder()
                 .id(user.getId())
@@ -35,12 +37,14 @@ public class UserService {
     }
 
     @Transactional
-    public void logout(LogoutRequest request){
+    public String logout(LogoutRequest request){
         RefreshToken refreshToken = refreshTokenRepository.findByToken(request.getRefreshToken())
-                .orElseThrow(() -> new RuntimeException("Refresh token not found"));
+                .orElseThrow(() -> new RefreshTokenNotFoundException("Refresh token not found"));
 
         refreshToken.setRevoked(true);
 
         refreshTokenRepository.save(refreshToken);
+
+        return "Logged out successfully";
     }
 }
